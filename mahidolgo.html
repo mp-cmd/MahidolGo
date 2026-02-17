@@ -1,0 +1,3275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MahidolGo - Public Transport Companion</title>
+  
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Font Awesome 6.5.1 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+  
+  <!-- Leaflet.js 1.9.4 -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --primary-navy: #1E3A5F;
+      --accent-gold: #D4A843;
+      --secondary-blue: #4A90D9;
+      --background: #F5F7FA;
+      --card-white: #FFFFFF;
+      --success-green: #2ECC71;
+      --warning-red: #E74C3C;
+      --text-dark: #1A1A2E;
+      --text-muted: #6B7280;
+      --radius: 14px;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 20px;
+    }
+
+    /* Phone frame bezel */
+    .phone-bezel {
+      width: 375px;
+      height: 812px;
+      background: #000;
+      border-radius: 60px;
+      border: 12px solid #111;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-bezel::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 200px;
+      height: 28px;
+      background: #000;
+      border-radius: 0 0 20px 20px;
+      z-index: 100;
+    }
+
+    .phone-screen {
+      flex: 1;
+      background: var(--background);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Status Bar */
+    .status-bar {
+      background: var(--primary-navy);
+      color: white;
+      padding: 8px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 600;
+      height: 28px;
+      margin-top: 8px;
+    }
+
+    .status-left, .status-right {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    /* Splash Screen */
+    .splash-screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(135deg, var(--primary-navy), #0f2438);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 1;
+      transition: opacity 0.5s ease, transform 0.5s ease;
+    }
+
+    .splash-screen.hidden {
+      opacity: 0;
+      transform: scale(1.05);
+      pointer-events: none;
+    }
+
+    .splash-icon {
+      width: 80px;
+      height: 80px;
+      background: var(--accent-gold);
+      border-radius: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--primary-navy);
+      font-size: 48px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .splash-title {
+      color: white;
+      font-size: 22px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 8px;
+    }
+
+    .splash-subtitle {
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 12px;
+      text-align: center;
+      margin-bottom: 24px;
+      max-width: 200px;
+    }
+
+    .loading-bar {
+      width: 100px;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .loading-bar-fill {
+      height: 100%;
+      background: var(--accent-gold);
+      border-radius: 2px;
+      animation: loading 2s ease-in-out forwards;
+    }
+
+    @keyframes loading {
+      0% { width: 0%; }
+      100% { width: 100%; }
+    }
+
+    /* Main Content Area */
+    .app-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .screens-wrapper {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .screen {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      opacity: 0;
+      transform: translateX(100%);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .screen.active {
+      opacity: 1;
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .screen-content {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      scroll-behavior: smooth;
+      padding-bottom: 10px;
+    }
+
+    .screen-content::-webkit-scrollbar {
+      width: 4px;
+    }
+
+    .screen-content::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .screen-content::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 2px;
+    }
+
+    /* Header Styles */
+    .screen-header {
+      background: linear-gradient(135deg, var(--primary-navy), #1a3254);
+      color: white;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header-title {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .header-subtitle {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    /* Card Styles */
+    .card {
+      background: var(--card-white);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      margin: 12px 16px;
+    }
+
+    .card-header {
+      padding: 16px 16px 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .card-body {
+      padding: 16px;
+    }
+
+    .card-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 4px;
+    }
+
+    .card-subtitle {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .badge-success {
+      background: rgba(46, 204, 113, 0.1);
+      color: var(--success-green);
+    }
+
+    .badge-transport {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-right: 6px;
+      margin-bottom: 4px;
+    }
+
+    .badge-bts {
+      background: rgba(76, 175, 80, 0.15);
+      color: #2d7a3e;
+    }
+
+    .badge-mrt {
+      background: rgba(123, 31, 162, 0.15);
+      color: #5e1a8a;
+    }
+
+    .badge-bus {
+      background: rgba(255, 152, 0, 0.15);
+      color: #cc7a00;
+    }
+
+    .badge-shuttle {
+      background: rgba(76, 175, 80, 0.1);
+      color: #2d7a3e;
+    }
+
+    .badge-minivan {
+      background: rgba(255, 193, 7, 0.15);
+      color: #cc9500;
+    }
+
+    .badge-you {
+      background: rgba(33, 150, 243, 0.1);
+      color: #1565c0;
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--accent-gold);
+      color: var(--primary-navy);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.95);
+      opacity: 0.9;
+    }
+
+    .btn-secondary {
+      background: var(--secondary-blue);
+      color: white;
+    }
+
+    .btn-secondary:active {
+      transform: scale(0.95);
+      opacity: 0.9;
+    }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--text-muted);
+      color: var(--text-dark);
+    }
+
+    .btn-outline:active {
+      background: rgba(0, 0, 0, 0.05);
+    }
+
+    .btn-small {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+
+    /* Input Fields */
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+
+    .dropdown-container {
+      position: relative;
+      margin-bottom: 8px;
+    }
+
+    .dropdown-button {
+      width: 100%;
+      padding: 12px 12px;
+      background: var(--card-white);
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--text-dark);
+    }
+
+    .dropdown-button:active {
+      background: #fafafa;
+    }
+
+    .dropdown-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: var(--card-white);
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      margin-top: 4px;
+      display: none;
+      z-index: 50;
+      max-height: 250px;
+      overflow-y: auto;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .dropdown-list.open {
+      display: block;
+    }
+
+    .dropdown-category {
+      padding: 8px 12px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: #fafafa;
+    }
+
+    .dropdown-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid #f5f5f5;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      transition: background 0.2s ease;
+    }
+
+    .dropdown-item:active {
+      background: #f5f7fa;
+    }
+
+    .dropdown-item.selected {
+      background: rgba(212, 168, 67, 0.1);
+      color: var(--accent-gold);
+      font-weight: 600;
+    }
+
+    .dropdown-item-icon {
+      width: 24px;
+      height: 24px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: white;
+      flex-shrink: 0;
+    }
+
+    .dropdown-item-text {
+      flex: 1;
+    }
+
+    .dropdown-item-name {
+      font-weight: 600;
+      display: block;
+    }
+
+    .dropdown-item-detail {
+      font-size: 12px;
+      color: var(--text-muted);
+      display: block;
+    }
+
+    /* Toggle Switch */
+    .toggle-switch {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--card-white);
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .toggle-label {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-dark);
+      flex: 1;
+    }
+
+    .switch {
+      width: 44px;
+      height: 24px;
+      background: #e0e0e0;
+      border-radius: 12px;
+      position: relative;
+      transition: background 0.3s ease;
+    }
+
+    .switch.active {
+      background: var(--accent-gold);
+    }
+
+    .switch-slider {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 20px;
+      height: 20px;
+      background: white;
+      border-radius: 10px;
+      transition: transform 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.15);
+    }
+
+    .switch.active .switch-slider {
+      transform: translateX(20px);
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      background: var(--card-white);
+      border-top: 1px solid #f0f0f0;
+      display: flex;
+      justify-content: space-around;
+      padding: 8px 0 12px;
+      height: 68px;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+      padding: 4px 8px;
+      transition: all 0.2s ease;
+      color: var(--text-muted);
+      text-decoration: none;
+    }
+
+    .nav-item.active {
+      color: var(--accent-gold);
+    }
+
+    .nav-icon {
+      font-size: 20px;
+    }
+
+    .nav-label {
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    /* HOME SCREEN */
+    .home-header {
+      background: linear-gradient(135deg, var(--primary-navy), #1a3254);
+      color: white;
+      padding: 16px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .avatar {
+      width: 44px;
+      height: 44px;
+      background: var(--accent-gold);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--primary-navy);
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+
+    .home-header-text {
+      flex: 1;
+    }
+
+    .greeting {
+      font-size: 16px;
+      font-weight: 700;
+    }
+
+    .date-info {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .next-trip-card {
+      background: linear-gradient(135deg, var(--secondary-blue), #2e6cb8);
+      color: white;
+      margin: 12px 16px;
+      padding: 16px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+
+    .next-trip-card:active {
+      transform: scale(0.98);
+    }
+
+    .trip-info-small {
+      font-size: 12px;
+      opacity: 0.9;
+      margin-bottom: 8px;
+    }
+
+    .trip-title {
+      font-size: 16px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .trip-detail {
+      font-size: 13px;
+      opacity: 0.85;
+    }
+
+    .action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 12px 16px;
+    }
+
+    .action-btn {
+      background: var(--card-white);
+      border: 1px solid #e0e0e0;
+      padding: 16px;
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      text-decoration: none;
+      color: var(--text-dark);
+    }
+
+    .action-btn:active {
+      background: #f5f7fa;
+      transform: scale(0.95);
+    }
+
+    .action-icon {
+      font-size: 24px;
+      color: var(--accent-gold);
+    }
+
+    .action-text {
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+    }
+
+    .pass-card {
+      background: white;
+      margin: 12px 16px;
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .pass-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .pass-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    .pass-details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .pass-detail-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .pass-detail-label {
+      font-weight: 600;
+    }
+
+    .pass-detail-value {
+      color: var(--text-dark);
+      margin-top: 2px;
+    }
+
+    .spend-card {
+      background: white;
+      margin: 12px 16px;
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .spend-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .spend-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    .spend-amount {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--accent-gold);
+    }
+
+    .progress-bar {
+      height: 6px;
+      background: #e0e0e0;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent-gold);
+      border-radius: 3px;
+    }
+
+    .spend-details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .spend-detail {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .spend-detail-label {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .spend-detail-value {
+      color: var(--text-dark);
+      font-weight: 600;
+    }
+
+    .activity-card {
+      background: white;
+      margin: 12px 16px;
+      padding: 16px;
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+    }
+
+    .activity-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 12px;
+    }
+
+    .activity-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .activity-item:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .activity-info {
+      flex: 1;
+    }
+
+    .activity-route {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 2px;
+    }
+
+    .activity-time {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .activity-cost {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    /* PLANNER SCREEN */
+    .planner-content {
+      padding: 16px;
+    }
+
+    .swap-button {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 36px;
+      height: 36px;
+      background: var(--accent-gold);
+      border: none;
+      border-radius: 8px;
+      color: var(--primary-navy);
+      font-size: 14px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 10;
+    }
+
+    .swap-button:active {
+      transform: translateY(-50%) scale(0.9);
+    }
+
+    .location-inputs {
+      position: relative;
+      margin-bottom: 16px;
+    }
+
+    .preset-chips {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .preset-chips::-webkit-scrollbar {
+      height: 3px;
+    }
+
+    .preset-chips::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .preset-chips::-webkit-scrollbar-thumb {
+      background: rgba(0, 0, 0, 0.1);
+      border-radius: 2px;
+    }
+
+    .chip {
+      padding: 8px 12px;
+      background: var(--card-white);
+      border: 1px solid #e0e0e0;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .chip:active {
+      background: #f5f7fa;
+      transform: scale(0.95);
+    }
+
+    .compare-toggle {
+      margin-bottom: 12px;
+    }
+
+    .grab-card {
+      background: rgba(236, 84, 56, 0.1);
+      border-left: 4px solid #ec5438;
+      margin: 12px 0;
+      padding: 12px;
+      border-radius: 8px;
+      display: none;
+    }
+
+    .grab-card.visible {
+      display: block;
+    }
+
+    .grab-header {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+      font-weight: 700;
+      color: #ec5438;
+      font-size: 14px;
+    }
+
+    .grab-logo {
+      font-size: 16px;
+    }
+
+    .grab-details {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .savings-banner {
+      background: rgba(46, 204, 113, 0.1);
+      border-left: 4px solid var(--success-green);
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--success-green);
+      margin: 12px 0;
+      display: none;
+    }
+
+    .savings-banner.visible {
+      display: block;
+    }
+
+    #routeCardsContainer {
+      margin-top: 12px;
+    }
+
+    .route-card {
+      background: var(--card-white);
+      border: 1px solid #f0f0f0;
+      border-radius: var(--radius);
+      margin-bottom: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .route-header {
+      padding: 16px;
+      border-bottom: 1px solid #f0f0f0;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+
+    .route-letter {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 700;
+      font-size: 14px;
+      flex-shrink: 0;
+    }
+
+    .route-letter.a {
+      background: #4CAF50;
+    }
+
+    .route-letter.b {
+      background: #2196F3;
+    }
+
+    .route-letter.c {
+      background: #FF9800;
+    }
+
+    .route-title {
+      flex: 1;
+    }
+
+    .route-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 4px;
+    }
+
+    .route-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .route-info {
+      text-align: right;
+    }
+
+    .route-cost {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--primary-navy);
+      margin-bottom: 2px;
+    }
+
+    .route-time {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .route-tags {
+      padding: 8px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      background: #fafafa;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .route-details {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s ease;
+    }
+
+    .route-details.expanded {
+      max-height: 500px;
+    }
+
+    .route-steps {
+      padding: 16px;
+      position: relative;
+    }
+
+    .route-step {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 16px;
+      position: relative;
+    }
+
+    .route-step:last-child {
+      margin-bottom: 0;
+    }
+
+    .step-marker {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: white;
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .step-marker.start {
+      background: var(--success-green);
+    }
+
+    .step-marker.transit {
+      background: var(--secondary-blue);
+    }
+
+    .step-marker.end {
+      background: var(--text-dark);
+    }
+
+    .step-line {
+      position: absolute;
+      left: 11px;
+      top: 24px;
+      width: 2px;
+      background: #e0e0e0;
+      height: calc(100% + 8px);
+    }
+
+    .route-step:last-child .step-line {
+      display: none;
+    }
+
+    .step-content {
+      flex: 1;
+      padding-top: 2px;
+    }
+
+    .step-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 2px;
+    }
+
+    .step-detail {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .route-expand-btn {
+      width: 100%;
+      padding: 12px 16px;
+      background: transparent;
+      border: none;
+      border-top: 1px solid #f0f0f0;
+      color: var(--secondary-blue);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.2s ease;
+    }
+
+    .route-expand-btn:active {
+      background: #f5f7fa;
+    }
+
+    .route-expand-btn.expanded {
+      border-top: none;
+    }
+
+    /* MAP SCREEN */
+    #mapContainer {
+      height: 340px;
+      border-radius: var(--radius);
+      margin: 12px 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 16px;
+      font-size: 12px;
+      color: var(--text-dark);
+      margin-top: 4px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+    }
+
+    .nearby-transport {
+      padding: 12px 16px;
+    }
+
+    .nearby-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 12px;
+    }
+
+    .nearby-items {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .nearby-item {
+      background: var(--card-white);
+      border: 1px solid #e0e0e0;
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .nearby-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 4px;
+    }
+
+    .nearby-time {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--secondary-blue);
+    }
+
+    /* WALLET SCREEN */
+    .wallet-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary-navy), #1a3254);
+      color: white;
+      padding: 20px 16px;
+    }
+
+    .wallet-title {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 20px;
+    }
+
+    .qr-code {
+      width: 140px;
+      height: 140px;
+      background: white;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .balance-section {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+
+    .balance-label {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    .balance-amount {
+      font-size: 32px;
+      font-weight: 700;
+    }
+
+    .wallet-content {
+      padding: 16px;
+    }
+
+    .topup-btn {
+      width: 100%;
+      background: var(--accent-gold);
+      color: var(--primary-navy);
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      margin-bottom: 20px;
+      transition: all 0.2s ease;
+    }
+
+    .topup-btn:active {
+      transform: scale(0.95);
+      opacity: 0.9;
+    }
+
+    .breakdown-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .breakdown-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .breakdown-card {
+      background: var(--card-white);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      text-align: center;
+    }
+
+    .breakdown-icon {
+      font-size: 18px;
+      margin-bottom: 6px;
+    }
+
+    .breakdown-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .breakdown-amount {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+    }
+
+    .transactions-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    .transaction-item {
+      background: var(--card-white);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .transaction-item:active {
+      background: #f5f7fa;
+    }
+
+    .transaction-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .transaction-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+    }
+
+    .transaction-amount {
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .transaction-amount.credit {
+      color: var(--success-green);
+    }
+
+    .transaction-amount.debit {
+      color: var(--text-dark);
+    }
+
+    .transaction-detail {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .transaction-expanded {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #f0f0f0;
+      display: none;
+    }
+
+    .transaction-expanded.shown {
+      display: block;
+    }
+
+    .expanded-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      margin-bottom: 6px;
+      color: var(--text-muted);
+    }
+
+    .expanded-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .expanded-label {
+      font-weight: 600;
+    }
+
+    .expanded-value {
+      text-align: right;
+      color: var(--text-dark);
+      font-weight: 600;
+    }
+
+    /* PROFILE SCREEN */
+    .profile-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, var(--primary-navy), #1a3254);
+      color: white;
+      padding: 20px 16px;
+    }
+
+    .profile-avatar {
+      width: 64px;
+      height: 64px;
+      background: var(--accent-gold);
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--primary-navy);
+      font-size: 28px;
+      margin-bottom: 12px;
+    }
+
+    .profile-name {
+      font-size: 18px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .profile-info {
+      font-size: 12px;
+      opacity: 0.8;
+    }
+
+    .profile-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--card-white);
+      padding: 12px;
+      border-radius: 8px;
+      text-align: center;
+      border: 1px solid #e0e0e0;
+    }
+
+    .stat-value {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .profile-tabs {
+      display: flex;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--card-white);
+      border-top: 1px solid #e0e0e0;
+    }
+
+    .profile-tab {
+      flex: 1;
+      padding: 8px;
+      border: none;
+      background: transparent;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .profile-tab.active {
+      color: var(--accent-gold);
+      border-bottom-color: var(--accent-gold);
+    }
+
+    .profile-content {
+      padding: 16px;
+      display: none;
+    }
+
+    .profile-content.active {
+      display: block;
+    }
+
+    .schedule-item {
+      background: var(--card-white);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      margin-bottom: 12px;
+    }
+
+    .schedule-time {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--secondary-blue);
+      margin-bottom: 4px;
+    }
+
+    .schedule-class {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 2px;
+    }
+
+    .schedule-detail {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .alert-box {
+      background: rgba(255, 193, 7, 0.1);
+      border-left: 4px solid #FFC107;
+      padding: 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #F57F17;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    .rideshare-card {
+      background: var(--card-white);
+      padding: 12px;
+      border-radius: 8px;
+      border: 1px solid #e0e0e0;
+      margin-bottom: 12px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .rideshare-avatar {
+      width: 44px;
+      height: 44px;
+      background: #e0e0e0;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      color: var(--text-dark);
+      flex-shrink: 0;
+    }
+
+    .rideshare-info {
+      flex: 1;
+    }
+
+    .rideshare-name {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+      margin-bottom: 2px;
+    }
+
+    .rideshare-route {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .rideshare-seats {
+      font-size: 11px;
+      background: rgba(212, 168, 67, 0.1);
+      color: var(--accent-gold);
+      padding: 2px 6px;
+      border-radius: 4px;
+      display: inline-block;
+      font-weight: 600;
+    }
+
+    .eco-circle {
+      width: 140px;
+      height: 140px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--success-green), #27ae60);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      margin: 20px auto;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .eco-value {
+      font-size: 28px;
+      font-weight: 700;
+    }
+
+    .eco-unit {
+      font-size: 11px;
+      opacity: 0.9;
+    }
+
+    .eco-compare {
+      font-size: 12px;
+      margin-top: 8px;
+      text-align: center;
+      opacity: 0.85;
+    }
+
+    .streak-bar {
+      display: flex;
+      justify-content: space-around;
+      gap: 8px;
+      margin: 20px 0;
+    }
+
+    .streak-day {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .streak-label {
+      font-size: 10px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .streak-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      background: #f0f0f0;
+      color: var(--text-muted);
+    }
+
+    .streak-icon.done {
+      background: var(--success-green);
+      color: white;
+    }
+
+    .streak-icon.today {
+      background: var(--secondary-blue);
+      color: white;
+    }
+
+    .leaderboard {
+      background: var(--card-white);
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #e0e0e0;
+    }
+
+    .leaderboard-item {
+      padding: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #f0f0f0;
+    }
+
+    .leaderboard-item:last-child {
+      border-bottom: none;
+    }
+
+    .leaderboard-rank {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-gold);
+      color: var(--primary-navy);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 11px;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+
+    .leaderboard-name {
+      flex: 1;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-dark);
+    }
+
+    .leaderboard-score {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-right: 8px;
+    }
+
+    .you-badge {
+      background: var(--secondary-blue);
+      color: white;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* Modal Styles */
+    .modal-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: none;
+      z-index: 500;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-overlay.visible {
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .modal-sheet {
+      background: var(--card-white);
+      width: 100%;
+      border-radius: 24px 24px 0 0;
+      padding: 20px 16px;
+      animation: slideUp 0.3s ease;
+    }
+
+    @keyframes slideUp {
+      from {
+        transform: translateY(100%);
+      }
+      to {
+        transform: translateY(0);
+      }
+    }
+
+    .modal-handle {
+      width: 40px;
+      height: 4px;
+      background: #e0e0e0;
+      border-radius: 2px;
+      margin: 0 auto 16px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 16px;
+    }
+
+    .topup-options {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .topup-option {
+      background: var(--card-white);
+      border: 2px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .topup-option:active {
+      transform: scale(0.95);
+    }
+
+    .topup-option.selected {
+      border-color: var(--accent-gold);
+      background: rgba(212, 168, 67, 0.05);
+    }
+
+    .topup-amount {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-dark);
+      margin-bottom: 4px;
+    }
+
+    .topup-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .topup-confirm {
+      width: 100%;
+      background: var(--accent-gold);
+      color: var(--primary-navy);
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .topup-confirm:active {
+      transform: scale(0.95);
+      opacity: 0.9;
+    }
+
+    /* Utilities */
+    .text-center {
+      text-align: center;
+    }
+
+    .mt-12 {
+      margin-top: 12px;
+    }
+
+    .mb-16 {
+      margin-bottom: 16px;
+    }
+
+    .gap-8 {
+      gap: 8px;
+    }
+
+    .flex {
+      display: flex;
+    }
+
+    .items-center {
+      align-items: center;
+    }
+
+    .justify-between {
+      justify-content: space-between;
+    }
+  </style>
+</head>
+<body>
+  <div class="phone-bezel">
+    <!-- Status Bar -->
+    <div class="status-bar">
+      <div class="status-left">
+        <span>12:15</span>
+      </div>
+      <div class="status-right">
+        <i class="fas fa-signal-bars"></i>
+        <i class="fas fa-wifi"></i>
+        <span>100%</span>
+      </div>
+    </div>
+
+    <!-- Phone Screen -->
+    <div class="phone-screen">
+      <!-- Splash Screen -->
+      <div class="splash-screen" id="splashScreen">
+        <div class="splash-icon">
+          <i class="fas fa-bus"></i>
+        </div>
+        <div class="splash-title">MahidolGo</div>
+        <div class="splash-subtitle">Your commute, simplified.</div>
+        <div style="margin-bottom: 8px; color: rgba(255, 255, 255, 0.6); font-size: 11px;">Mahidol University International College</div>
+        <div class="loading-bar">
+          <div class="loading-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Main App Container -->
+      <div class="app-container">
+        <!-- Screens -->
+        <div class="screens-wrapper">
+          <!-- SCREEN 1: HOME -->
+          <div class="screen active" id="screen-home">
+            <div class="home-header">
+              <div class="avatar">M</div>
+              <div class="home-header-text">
+                <div class="greeting">Good afternoon, Maxime</div>
+                <div class="date-info">Tuesday, Feb 10 — Salaya Campus</div>
+              </div>
+            </div>
+
+            <div class="screen-content">
+              <div class="next-trip-card" onclick="switchTab('planner')">
+                <div class="trip-info-small">NEXT CLASS</div>
+                <div class="trip-title">ECON 101 at 13:00</div>
+                <div class="trip-detail">Leave by 12:15 · BTS + Salaya Link · 55 min</div>
+              </div>
+
+              <div class="action-grid">
+                <div class="action-btn" onclick="switchTab('planner')">
+                  <div class="action-icon"><i class="fas fa-map"></i></div>
+                  <div class="action-text">Plan Trip</div>
+                </div>
+                <div class="action-btn" onclick="switchTab('map')">
+                  <div class="action-icon"><i class="fas fa-location-dot"></i></div>
+                  <div class="action-text">Live Map</div>
+                </div>
+                <div class="action-btn" onclick="switchTab('wallet')">
+                  <div class="action-icon"><i class="fas fa-wallet"></i></div>
+                  <div class="action-text">Wallet</div>
+                </div>
+                <div class="action-btn" onclick="switchTab('profile')">
+                  <div class="action-icon"><i class="fas fa-list"></i></div>
+                  <div class="action-text">Schedule</div>
+                </div>
+              </div>
+
+              <div class="pass-card">
+                <div class="pass-header">
+                  <div class="pass-name">MahidolGo Trimester Pass</div>
+                  <div class="badge badge-success">Active</div>
+                </div>
+                <div class="pass-details">
+                  <div class="pass-detail-item">
+                    <span class="pass-detail-label">Expires</span>
+                    <span class="pass-detail-value">Apr 2, 2026</span>
+                  </div>
+                  <div class="pass-detail-item">
+                    <span class="pass-detail-label">Days Left</span>
+                    <span class="pass-detail-value">47 days</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="spend-card">
+                <div class="spend-header">
+                  <div class="spend-label">Today's Spend</div>
+                  <div class="spend-amount" id="todaySpend">฿47</div>
+                </div>
+                <div class="progress-bar">
+                  <div class="progress-fill" style="width: 38%;"></div>
+                </div>
+                <div class="spend-details">
+                  <div class="spend-detail">
+                    <span class="spend-detail-label">Today</span>
+                    <span class="spend-detail-value" id="todaySpendValue">฿47</span>
+                  </div>
+                  <div class="spend-detail">
+                    <span class="spend-detail-label">Monthly Avg</span>
+                    <span class="spend-detail-value">฿62/day</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="activity-card">
+                <div class="activity-title">Recent Activity</div>
+                <div class="activity-item">
+                  <div class="activity-info">
+                    <div class="activity-route">BTS Siam → MUIC Salaya</div>
+                    <div class="activity-time">Today at 08:15</div>
+                  </div>
+                  <div class="activity-cost">฿47</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 2: TRIP PLANNER -->
+          <div class="screen" id="screen-planner">
+            <div class="screen-header">
+              <div>
+                <div class="header-title">Trip Planner</div>
+              </div>
+            </div>
+
+            <div class="screen-content">
+              <div class="planner-content">
+                <!-- Location Inputs with Dropdowns -->
+                <div class="form-group">
+                  <label class="form-label">From</label>
+                  <div class="dropdown-container">
+                    <div class="dropdown-button" id="fromButton">
+                      <span id="fromLabel">Siam (BTS)</span>
+                      <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
+                    </div>
+                    <div class="dropdown-list" id="fromDropdown">
+                      <div class="dropdown-category">BTS</div>
+                      <div class="dropdown-item selected" data-stop="Siam" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Siam</span>
+                          <span class="dropdown-item-detail">Home</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Asok" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Asok</span>
+                          <span class="dropdown-item-detail">Downtown</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Victory Monument" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Victory Monument</span>
+                          <span class="dropdown-item-detail">Central BTS</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Bang Wa" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Bang Wa</span>
+                          <span class="dropdown-item-detail">West Bangkok</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-category">MRT</div>
+                      <div class="dropdown-item" data-stop="Sam Yan" data-transport="MRT">
+                        <div class="dropdown-item-icon" style="background: #7B1FA2;">
+                          <i class="fas fa-train" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Sam Yan</span>
+                          <span class="dropdown-item-detail">Silom MRT</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Chatuchak Park" data-transport="MRT">
+                        <div class="dropdown-item-icon" style="background: #7B1FA2;">
+                          <i class="fas fa-train" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Chatuchak Park</span>
+                          <span class="dropdown-item-detail">North MRT</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Tha Phra" data-transport="MRT">
+                        <div class="dropdown-item-icon" style="background: #7B1FA2;">
+                          <i class="fas fa-train" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Tha Phra</span>
+                          <span class="dropdown-item-detail">Blue Line MRT</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-category">Other</div>
+                      <div class="dropdown-item" data-stop="Victory Monument" data-transport="Minivan">
+                        <div class="dropdown-item-icon" style="background: #FFC107;">
+                          <i class="fas fa-van-shuttle" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Victory Monument</span>
+                          <span class="dropdown-item-detail">Minivan Hub</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Future Park Rangsit" data-transport="Bus">
+                        <div class="dropdown-item-icon" style="background: #FF9800;">
+                          <i class="fas fa-bus" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Future Park Rangsit</span>
+                          <span class="dropdown-item-detail">North Bangkok</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="MUIC Salaya Campus" data-transport="Campus">
+                        <div class="dropdown-item-icon" style="background: #1E3A5F;">
+                          <i class="fas fa-school" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">MUIC Salaya Campus</span>
+                          <span class="dropdown-item-detail">University</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- To Location -->
+                <div class="form-group">
+                  <label class="form-label">To</label>
+                  <div class="dropdown-container">
+                    <div class="dropdown-button" id="toButton">
+                      <span id="toLabel">MUIC Salaya Campus</span>
+                      <i class="fas fa-chevron-down" style="font-size: 12px;"></i>
+                    </div>
+                    <div class="dropdown-list" id="toDropdown">
+                      <div class="dropdown-category">BTS</div>
+                      <div class="dropdown-item" data-stop="Siam" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Siam</span>
+                          <span class="dropdown-item-detail">Home</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Asok" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Asok</span>
+                          <span class="dropdown-item-detail">Downtown</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Victory Monument" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Victory Monument</span>
+                          <span class="dropdown-item-detail">Central BTS</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Bang Wa" data-transport="BTS">
+                        <div class="dropdown-item-icon" style="background: #4CAF50;">
+                          <i class="fas fa-train-subway" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Bang Wa</span>
+                          <span class="dropdown-item-detail">West Bangkok</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-category">MRT</div>
+                      <div class="dropdown-item" data-stop="Sam Yan" data-transport="MRT">
+                        <div class="dropdown-item-icon" style="background: #7B1FA2;">
+                          <i class="fas fa-train" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Sam Yan</span>
+                          <span class="dropdown-item-detail">Silom MRT</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Chatuchak Park" data-transport="MRT">
+                        <div class="dropdown-item-icon" style="background: #7B1FA2;">
+                          <i class="fas fa-train" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Chatuchak Park</span>
+                          <span class="dropdown-item-detail">North MRT</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Tha Phra" data-transport="MRT">
+                        <div class="dropdown-item-icon" style="background: #7B1FA2;">
+                          <i class="fas fa-train" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Tha Phra</span>
+                          <span class="dropdown-item-detail">Blue Line MRT</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-category">Other</div>
+                      <div class="dropdown-item" data-stop="Victory Monument" data-transport="Minivan">
+                        <div class="dropdown-item-icon" style="background: #FFC107;">
+                          <i class="fas fa-van-shuttle" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Victory Monument</span>
+                          <span class="dropdown-item-detail">Minivan Hub</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item" data-stop="Future Park Rangsit" data-transport="Bus">
+                        <div class="dropdown-item-icon" style="background: #FF9800;">
+                          <i class="fas fa-bus" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">Future Park Rangsit</span>
+                          <span class="dropdown-item-detail">North Bangkok</span>
+                        </div>
+                      </div>
+                      <div class="dropdown-item selected" data-stop="MUIC Salaya Campus" data-transport="Campus">
+                        <div class="dropdown-item-icon" style="background: #1E3A5F;">
+                          <i class="fas fa-school" style="font-size: 10px;"></i>
+                        </div>
+                        <div class="dropdown-item-text">
+                          <span class="dropdown-item-name">MUIC Salaya Campus</span>
+                          <span class="dropdown-item-detail">University</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <button class="swap-button" onclick="swapStops()">
+                  <i class="fas fa-arrow-right-arrow-left"></i>
+                </button>
+
+                <!-- Preset Chips -->
+                <div class="preset-chips">
+                  <div class="chip" onclick="applyPreset('Siam', 'MUIC Salaya Campus')">Siam → MUIC</div>
+                  <div class="chip" onclick="applyPreset('Asok', 'MUIC Salaya Campus')">Asok → MUIC</div>
+                  <div class="chip" onclick="applyPreset('Chatuchak Park', 'MUIC Salaya Campus')">Chatuchak → MUIC</div>
+                  <div class="chip" onclick="applyPreset('MUIC Salaya Campus', 'Siam')">MUIC → Siam</div>
+                </div>
+
+                <!-- Compare Toggle -->
+                <div class="compare-toggle">
+                  <label class="toggle-switch" onclick="toggleGrab(event)">
+                    <span class="toggle-label">Compare with Grab</span>
+                    <div class="switch" id="grabToggle">
+                      <div class="switch-slider"></div>
+                    </div>
+                  </label>
+                </div>
+
+                <!-- Grab Card -->
+                <div class="grab-card" id="grabCard">
+                  <div class="grab-header">
+                    <div class="grab-logo">🚕</div>
+                    <div>Grab Door-to-Door</div>
+                  </div>
+                  <div class="grab-details">
+                    <div id="grabPrice" style="font-weight: 700; color: #ec5438; margin-bottom: 4px;">฿280</div>
+                    <div style="color: var(--text-muted);">Direct route, No transfers</div>
+                  </div>
+                </div>
+
+                <!-- Savings Banner -->
+                <div class="savings-banner" id="savingsBanner">
+                  <i class="fas fa-leaf"></i> Save <span id="savingsAmount">฿233</span> vs Grab with public transport
+                </div>
+
+                <!-- Route Cards Container -->
+                <div id="routeCardsContainer"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 3: LIVE MAP -->
+          <div class="screen" id="screen-map">
+            <div class="screen-header">
+              <div>
+                <div class="header-title">Live Map</div>
+                <div class="header-subtitle">Real-time transport around Salaya</div>
+              </div>
+            </div>
+
+            <div class="screen-content">
+              <div id="mapContainer"></div>
+
+              <div class="map-legend">
+                <div class="legend-item">
+                  <div class="legend-dot" style="background: #4CAF50;"></div>
+                  <span>BTS Stations</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-dot" style="background: #7B1FA2;"></div>
+                  <span>MRT Stations</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-dot" style="background: #FF9800;"></div>
+                  <span>BMTA Bus</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-dot" style="background: #4CAF50;"></div>
+                  <span>Shuttle</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-dot" style="background: #FFC107;"></div>
+                  <span>Minivan</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-dot" style="background: #2196F3;"></div>
+                  <span>You</span>
+                </div>
+              </div>
+
+              <div class="nearby-transport">
+                <div class="nearby-title">Nearby Transport</div>
+                <div class="nearby-items">
+                  <div class="nearby-item">
+                    <div class="nearby-name"><i class="fas fa-train-subway"></i> BTS Siam</div>
+                    <div class="nearby-time">2 min</div>
+                  </div>
+                  <div class="nearby-item">
+                    <div class="nearby-name"><i class="fas fa-train"></i> MRT Sam Yan</div>
+                    <div class="nearby-time">4 min</div>
+                  </div>
+                  <div class="nearby-item">
+                    <div class="nearby-name"><i class="fas fa-shuttle-van"></i> Salaya Link</div>
+                    <div class="nearby-time">12 min</div>
+                  </div>
+                  <div class="nearby-item">
+                    <div class="nearby-name"><i class="fas fa-bus"></i> Bus 515</div>
+                    <div class="nearby-time">18 min</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 4: WALLET -->
+          <div class="screen" id="screen-wallet">
+            <div class="wallet-header">
+              <div class="wallet-title">Digital Wallet</div>
+              <canvas id="qrCode" class="qr-code"></canvas>
+              <div class="balance-section">
+                <div class="balance-label">Current Balance</div>
+                <div class="balance-amount" id="walletBalance">฿1,240</div>
+              </div>
+              <button class="topup-btn" onclick="showTopup()">Top Up</button>
+            </div>
+
+            <div class="screen-content">
+              <div class="wallet-content">
+                <!-- Monthly Breakdown -->
+                <div class="breakdown-title">Monthly Breakdown</div>
+                <div class="breakdown-grid">
+                  <div class="breakdown-card">
+                    <div class="breakdown-icon"><i class="fas fa-train-subway" style="color: #4CAF50;"></i></div>
+                    <div class="breakdown-label">BTS</div>
+                    <div class="breakdown-amount">฿740</div>
+                  </div>
+                  <div class="breakdown-card">
+                    <div class="breakdown-icon"><i class="fas fa-train" style="color: #7B1FA2;"></i></div>
+                    <div class="breakdown-label">MRT</div>
+                    <div class="breakdown-amount">฿220</div>
+                  </div>
+                  <div class="breakdown-card">
+                    <div class="breakdown-icon"><i class="fas fa-bus" style="color: #FF9800;"></i></div>
+                    <div class="breakdown-label">Bus</div>
+                    <div class="breakdown-amount">฿120</div>
+                  </div>
+                </div>
+
+                <!-- Transactions -->
+                <div class="transactions-title">Transaction History</div>
+                
+                <div class="transaction-item" onclick="toggleTx(this)">
+                  <div class="transaction-header">
+                    <div class="transaction-title">Siam → MUIC Salaya</div>
+                    <div class="transaction-amount debit">-฿47</div>
+                  </div>
+                  <div class="transaction-detail">Today at 08:15</div>
+                  <div class="transaction-expanded">
+                    <div class="expanded-row">
+                      <span class="expanded-label">BTS:</span>
+                      <span class="expanded-value">฿37</span>
+                    </div>
+                    <div class="expanded-row">
+                      <span class="expanded-label">Salaya Link:</span>
+                      <span class="expanded-value">฿10</span>
+                    </div>
+                    <div class="expanded-row">
+                      <span class="expanded-label">Duration:</span>
+                      <span class="expanded-value">55 min</span>
+                    </div>
+                    <div class="expanded-row">
+                      <span class="expanded-label">CO2 Saved:</span>
+                      <span class="expanded-value">2.1 kg</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="transaction-item" onclick="toggleTx(this)">
+                  <div class="transaction-header">
+                    <div class="transaction-title">MUIC Salaya → Siam</div>
+                    <div class="transaction-amount debit">-฿47</div>
+                  </div>
+                  <div class="transaction-detail">Yesterday at 17:30</div>
+                  <div class="transaction-expanded">
+                    <div class="expanded-row">
+                      <span class="expanded-label">Duration:</span>
+                      <span class="expanded-value">52 min</span>
+                    </div>
+                    <div class="expanded-row">
+                      <span class="expanded-label">CO2 Saved:</span>
+                      <span class="expanded-value">2.0 kg</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="transaction-item" onclick="toggleTx(this)">
+                  <div class="transaction-header">
+                    <div class="transaction-title">Siam → MUIC Salaya</div>
+                    <div class="transaction-amount debit">-฿47</div>
+                  </div>
+                  <div class="transaction-detail">Yesterday at 08:00</div>
+                  <div class="transaction-expanded">
+                    <div class="expanded-row">
+                      <span class="expanded-label">Duration:</span>
+                      <span class="expanded-value">55 min</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="transaction-item" onclick="toggleTx(this)">
+                  <div class="transaction-header">
+                    <div class="transaction-title">MUIC → Victory Mon (Bus 515)</div>
+                    <div class="transaction-amount debit">-฿32</div>
+                  </div>
+                  <div class="transaction-detail">Feb 7</div>
+                  <div class="transaction-expanded">
+                    <div class="expanded-row">
+                      <span class="expanded-label">Route:</span>
+                      <span class="expanded-value">BMTA + MRT</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="transaction-item" onclick="toggleTx(this)">
+                  <div class="transaction-header">
+                    <div class="transaction-title">Wallet Top-Up</div>
+                    <div class="transaction-amount credit">+฿500</div>
+                  </div>
+                  <div class="transaction-detail">Feb 5</div>
+                  <div class="transaction-expanded">
+                    <div class="expanded-row">
+                      <span class="expanded-label">Method:</span>
+                      <span class="expanded-value">PromptPay</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SCREEN 5: PROFILE -->
+          <div class="screen" id="screen-profile">
+            <div class="profile-header">
+              <div class="profile-avatar">M</div>
+              <div class="profile-name">Maxime</div>
+              <div class="profile-info">MUIC — International College · ID 6488XXX</div>
+            </div>
+
+            <div class="screen-content">
+              <div class="profile-stats">
+                <div class="stat-card">
+                  <div class="stat-value">฿1,850</div>
+                  <div class="stat-label">Avg/month</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-value">86</div>
+                  <div class="stat-label">Trips taken</div>
+                </div>
+                <div class="stat-card">
+                  <div class="stat-value">42 kg</div>
+                  <div class="stat-label">CO2 saved</div>
+                </div>
+              </div>
+
+              <div class="profile-tabs">
+                <button class="profile-tab active" onclick="showSubTab(this, 'schedule')">Schedule</button>
+                <button class="profile-tab" onclick="showSubTab(this, 'community')">Community</button>
+                <button class="profile-tab" onclick="showSubTab(this, 'green')">Green</button>
+              </div>
+
+              <div class="profile-content active" id="schedule-panel">
+                <!-- Schedule -->
+                <div class="alert-box">
+                  <i class="fas fa-bell"></i> Salaya Link departing in 12 min
+                </div>
+
+                <div style="margin-bottom: 16px;">
+                  <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Today's Classes</div>
+                  <div class="schedule-item">
+                    <div class="schedule-time">13:00</div>
+                    <div class="schedule-class">ECON 101</div>
+                    <div class="schedule-detail">Leave by 12:15 — 55 min commute</div>
+                  </div>
+                  <div class="schedule-item">
+                    <div class="schedule-time">15:30</div>
+                    <div class="schedule-class">MATH 201</div>
+                    <div class="schedule-detail">On campus</div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="profile-content" id="community-panel">
+                <!-- Community -->
+                <div style="margin-bottom: 16px;">
+                  <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Ride Share Opportunities</div>
+                  <div class="rideshare-card">
+                    <div class="rideshare-avatar">P</div>
+                    <div class="rideshare-info">
+                      <div class="rideshare-name">Pim K.</div>
+                      <div class="rideshare-route">MUIC → Siam, 5:00 PM</div>
+                      <div class="rideshare-seats">2 seats</div>
+                    </div>
+                  </div>
+                  <div class="rideshare-card">
+                    <div class="rideshare-avatar">A</div>
+                    <div class="rideshare-info">
+                      <div class="rideshare-name">Arun T.</div>
+                      <div class="rideshare-route">MUIC → Victory Monument, 5:30 PM</div>
+                      <div class="rideshare-seats">3 seats</div>
+                    </div>
+                  </div>
+                  <div class="rideshare-card">
+                    <div class="rideshare-avatar">L</div>
+                    <div class="rideshare-info">
+                      <div class="rideshare-name">Lisa S.</div>
+                      <div class="rideshare-route">BTS Asok → MUIC, Tomorrow 7:30 AM</div>
+                      <div class="rideshare-seats">1 seat</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="profile-content" id="green-panel">
+                <!-- Green -->
+                <div class="eco-circle">
+                  <div class="eco-value">42 kg</div>
+                  <div class="eco-unit">CO2 Saved</div>
+                  <div class="eco-compare">like planting 2 trees</div>
+                </div>
+
+                <div style="margin: 20px 0;">
+                  <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px; text-align: center;">Weekly Streak</div>
+                  <div class="streak-bar">
+                    <div class="streak-day">
+                      <div class="streak-label">Mon</div>
+                      <div class="streak-icon done"><i class="fas fa-check"></i></div>
+                    </div>
+                    <div class="streak-day">
+                      <div class="streak-label">Tue</div>
+                      <div class="streak-icon done"><i class="fas fa-check"></i></div>
+                    </div>
+                    <div class="streak-day">
+                      <div class="streak-label">Wed</div>
+                      <div class="streak-icon done"><i class="fas fa-check"></i></div>
+                    </div>
+                    <div class="streak-day">
+                      <div class="streak-label">Thu</div>
+                      <div class="streak-icon done"><i class="fas fa-check"></i></div>
+                    </div>
+                    <div class="streak-day">
+                      <div class="streak-label">Fri</div>
+                      <div class="streak-icon done"><i class="fas fa-check"></i></div>
+                    </div>
+                    <div class="streak-day">
+                      <div class="streak-label">Sat</div>
+                      <div class="streak-icon today"><i class="fas fa-leaf"></i></div>
+                    </div>
+                    <div class="streak-day">
+                      <div class="streak-label">Sun</div>
+                      <div class="streak-icon" style="opacity: 0.4;"></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div style="margin-top: 20px;">
+                  <div style="font-size: 12px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 8px;">Leaderboard</div>
+                  <div class="leaderboard">
+                    <div class="leaderboard-item">
+                      <div class="leaderboard-rank">1</div>
+                      <div class="leaderboard-name">Nattapong</div>
+                      <div class="leaderboard-score">68 kg</div>
+                    </div>
+                    <div class="leaderboard-item">
+                      <div class="leaderboard-rank">2</div>
+                      <div class="leaderboard-name">Sarah</div>
+                      <div class="leaderboard-score">55 kg</div>
+                    </div>
+                    <div class="leaderboard-item">
+                      <div class="leaderboard-rank">3</div>
+                      <div class="leaderboard-name">Maxime <span class="you-badge">You</span></div>
+                      <div class="leaderboard-score">42 kg</div>
+                    </div>
+                    <div class="leaderboard-item">
+                      <div class="leaderboard-rank">4</div>
+                      <div class="leaderboard-name">Jin</div>
+                      <div class="leaderboard-score">38 kg</div>
+                    </div>
+                    <div class="leaderboard-item">
+                      <div class="leaderboard-rank">5</div>
+                      <div class="leaderboard-name">Priya</div>
+                      <div class="leaderboard-score">35 kg</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Navigation -->
+        <div class="bottom-nav">
+          <div class="nav-item active" onclick="switchTab('home')">
+            <div class="nav-icon"><i class="fas fa-home"></i></div>
+            <div class="nav-label">Home</div>
+          </div>
+          <div class="nav-item" onclick="switchTab('planner')">
+            <div class="nav-icon"><i class="fas fa-map"></i></div>
+            <div class="nav-label">Planner</div>
+          </div>
+          <div class="nav-item" onclick="switchTab('map')">
+            <div class="nav-icon"><i class="fas fa-location-dot"></i></div>
+            <div class="nav-label">Map</div>
+          </div>
+          <div class="nav-item" onclick="switchTab('wallet')">
+            <div class="nav-icon"><i class="fas fa-wallet"></i></div>
+            <div class="nav-label">Wallet</div>
+          </div>
+          <div class="nav-item" onclick="switchTab('profile')">
+            <div class="nav-icon"><i class="fas fa-user"></i></div>
+            <div class="nav-label">Profile</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-up Modal -->
+    <div class="modal-overlay" id="topupModal">
+      <div class="modal-sheet">
+        <div class="modal-handle"></div>
+        <div class="modal-title">Top Up Wallet</div>
+        <div class="topup-options">
+          <div class="topup-option" onclick="selectTopup(100, this)">
+            <div class="topup-amount">฿100</div>
+            <div class="topup-label">Quick</div>
+          </div>
+          <div class="topup-option selected" onclick="selectTopup(300, this)">
+            <div class="topup-amount">฿300</div>
+            <div class="topup-label">Popular</div>
+          </div>
+          <div class="topup-option" onclick="selectTopup(500, this)">
+            <div class="topup-amount">฿500</div>
+            <div class="topup-label">Value</div>
+          </div>
+        </div>
+        <button class="topup-confirm" onclick="confirmTopup()">Top Up via PromptPay</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  
+  <script>
+    // ===== GLOBAL STATE =====
+    let currentFrom = 'Siam';
+    let currentTo = 'MUIC Salaya Campus';
+    let walletBalance = 1240;
+    let selectedTopupAmount = 300;
+    let mapInstance = null;
+    let mapInitialized = false;
+    let shuttleMarkers = [];
+    let youMarker = null;
+
+    const routeDatabase = {
+      'Siam__MUIC Salaya Campus': {
+        grabPrice: 280,
+        routes: [
+          {
+            letter: 'A',
+            title: 'BTS + Salaya Link',
+            cost: 47,
+            time: 55,
+            transfers: 1,
+            co2: 2.1,
+            tags: ['BTS', 'Shuttle'],
+            steps: [
+              { icon: 'fa-train-subway', title: 'BTS Siam Station', detail: 'Platform 2, Silom Line (Green)' },
+              { icon: 'fa-arrow-right', title: 'Ride to Bang Wa', detail: '15 minutes' },
+              { icon: 'fa-arrow-down', title: 'Walk to Salaya Link', detail: '5 minutes walk' },
+              { icon: 'fa-shuttle-van', title: 'Campus Shuttle', detail: 'Direct to MUIC Salaya Campus' }
+            ]
+          },
+          {
+            letter: 'B',
+            title: 'MRT + Bus 515',
+            cost: 32,
+            time: 70,
+            transfers: 2,
+            co2: 1.8,
+            tags: ['MRT', 'Bus'],
+            steps: [
+              { icon: 'fa-train', title: 'MRT Sam Yan Station', detail: 'Walk from Siam (10 min)' },
+              { icon: 'fa-arrow-right', title: 'Ride to Chatuchak', detail: '20 minutes' },
+              { icon: 'fa-bus', title: 'BMTA Bus 515', detail: 'Direct route to campus' }
+            ]
+          },
+          {
+            letter: 'C',
+            title: 'Victory Minivan',
+            cost: 55,
+            time: 45,
+            transfers: 0,
+            co2: 2.3,
+            tags: ['Minivan'],
+            steps: [
+              { icon: 'fa-van-shuttle', title: 'Victory Monument', detail: 'Walk or BTS' },
+              { icon: 'fa-arrow-right', title: 'Direct to Campus', detail: 'Express minivan' }
+            ]
+          }
+        ]
+      },
+      'Asok__MUIC Salaya Campus': {
+        grabPrice: 320,
+        routes: [
+          {
+            letter: 'A',
+            title: 'BTS + Connections',
+            cost: 52,
+            time: 65,
+            transfers: 1,
+            co2: 2.2,
+            tags: ['BTS', 'Shuttle'],
+            steps: [
+              { icon: 'fa-train-subway', title: 'BTS Asok', detail: 'Sukhumvit Line' },
+              { icon: 'fa-arrow-right', title: 'Ride to Bang Wa', detail: '18 minutes' },
+              { icon: 'fa-shuttle-van', title: 'Salaya Link', detail: 'Campus shuttle' }
+            ]
+          },
+          {
+            letter: 'B',
+            title: 'MRT + Bus',
+            cost: 37,
+            time: 80,
+            transfers: 2,
+            co2: 1.9,
+            tags: ['MRT', 'Bus'],
+            steps: [
+              { icon: 'fa-train', title: 'MRT to Chatuchak', detail: '30 minutes' },
+              { icon: 'fa-bus', title: 'Bus 515', detail: 'Express to campus' }
+            ]
+          }
+        ]
+      },
+      'Chatuchak Park__MUIC Salaya Campus': {
+        grabPrice: 380,
+        routes: [
+          {
+            letter: 'A',
+            title: 'MRT + BTS + Shuttle',
+            cost: 57,
+            time: 75,
+            transfers: 2,
+            co2: 2.4,
+            tags: ['MRT', 'BTS', 'Shuttle'],
+            steps: [
+              { icon: 'fa-train', title: 'MRT Chatuchak', detail: 'Blue/Purple Line' },
+              { icon: 'fa-train-subway', title: 'Switch to BTS', detail: 'Connect at Chatuchak' },
+              { icon: 'fa-shuttle-van', title: 'Salaya Link', detail: 'To campus' }
+            ]
+          },
+          {
+            letter: 'B',
+            title: 'Mo Chit + Minivan',
+            cost: 60,
+            time: 55,
+            transfers: 1,
+            co2: 2.5,
+            tags: ['Bus', 'Minivan'],
+            steps: [
+              { icon: 'fa-bus', title: 'Mo Chit Hub', detail: 'Walk from MRT' },
+              { icon: 'fa-van-shuttle', title: 'Victory Minivan', detail: 'Express to campus' }
+            ]
+          }
+        ]
+      },
+      'MUIC Salaya Campus__Siam': {
+        grabPrice: 280,
+        routes: [
+          {
+            letter: 'A',
+            title: 'Campus Shuttle + BTS',
+            cost: 47,
+            time: 52,
+            transfers: 1,
+            co2: 2.0,
+            tags: ['Shuttle', 'BTS'],
+            steps: [
+              { icon: 'fa-shuttle-van', title: 'Campus Shuttle', detail: 'To Salaya Link' },
+              { icon: 'fa-train-subway', title: 'BTS Bang Wa', detail: 'Silom Line' },
+              { icon: 'fa-arrow-right', title: 'Ride to Siam', detail: '15 minutes' }
+            ]
+          },
+          {
+            letter: 'B',
+            title: 'Bus 515 + MRT',
+            cost: 32,
+            time: 68,
+            transfers: 2,
+            co2: 1.7,
+            tags: ['Bus', 'MRT'],
+            steps: [
+              { icon: 'fa-bus', title: 'BMTA Bus 515', detail: 'From campus' },
+              { icon: 'fa-train', title: 'MRT Station', detail: 'Connect point' },
+              { icon: 'fa-arrow-right', title: 'MRT to downtown', detail: '25 minutes' }
+            ]
+          }
+        ]
+      }
+    };
+
+    // ===== UTILITY FUNCTIONS =====
+    function switchTab(tabName) {
+      // Hide all screens
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      // Show selected screen
+      document.getElementById(`screen-${tabName}`).classList.add('active');
+      
+      // Update nav items
+      document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+      event.target.closest('.nav-item').classList.add('active');
+
+      // Initialize map if needed
+      if (tabName === 'map' && !mapInitialized) {
+        initializeMap();
+      }
+    }
+
+    function initializeMap() {
+      if (mapInitialized) return;
+      
+      const container = document.getElementById('mapContainer');
+      mapInstance = L.map(container).setView([13.77, 100.42], 11);
+      
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors',
+        maxZoom: 19
+      }).addTo(mapInstance);
+
+      // BTS Stations
+      const btsStations = [
+        { name: 'Siam', detail: 'Central Station', lat: 13.7365, lng: 100.5318, color: '#4CAF50' },
+        { name: 'Asok', detail: 'Sukhumvit', lat: 13.7456, lng: 100.5597, color: '#4CAF50' },
+        { name: 'Victory Monument', detail: 'Victory Circle', lat: 13.7528, lng: 100.5278, color: '#4CAF50' },
+        { name: 'Bang Wa', detail: 'West BTS', lat: 13.7175, lng: 100.5084, color: '#4CAF50' },
+        { name: 'Mo Chit', detail: 'Northern Hub', lat: 13.8110, lng: 100.5545, color: '#4CAF50' },
+        { name: 'National Stadium', detail: 'Sports Center', lat: 13.7373, lng: 100.5152, color: '#4CAF50' }
+      ];
+
+      btsStations.forEach(station => {
+        const html = `<div style="width: 24px; height: 24px; background: ${station.color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; border: 2px solid white;"><i class="fas fa-train-subway"></i></div>`;
+        const marker = L.marker([station.lat, station.lng], {
+          icon: L.divIcon({ html, className: '', iconSize: [24, 24] })
+        }).addTo(mapInstance);
+        marker.bindPopup(`<strong>${station.name}</strong><br/>${station.detail}`);
+      });
+
+      // MRT Stations
+      const mrtStations = [
+        { name: 'Sam Yan', detail: 'Silom Line', lat: 13.7347, lng: 100.5223, color: '#7B1FA2' },
+        { name: 'Tha Phra', detail: 'Blue Line', lat: 13.8025, lng: 100.4842, color: '#7B1FA2' },
+        { name: 'Chatuchak Park', detail: 'Blue Line', lat: 13.8100, lng: 100.5525, color: '#7B1FA2' },
+        { name: 'Sukhumvit', detail: 'MRT Line', lat: 13.7449, lng: 100.5587, color: '#7B1FA2' },
+        { name: 'Hua Lamphong', detail: 'Central Station', lat: 13.7284, lng: 100.5039, color: '#7B1FA2' }
+      ];
+
+      mrtStations.forEach(station => {
+        const html = `<div style="width: 24px; height: 24px; background: ${station.color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; border: 2px solid white;"><i class="fas fa-train"></i></div>`;
+        const marker = L.marker([station.lat, station.lng], {
+          icon: L.divIcon({ html, className: '', iconSize: [24, 24] })
+        }).addTo(mapInstance);
+        marker.bindPopup(`<strong>${station.name}</strong><br/>${station.detail}`);
+      });
+
+      // MUIC Campus
+      const campusHtml = `<div style="width: 32px; height: 32px; background: #1E3A5F; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 14px; border: 2px solid white;"><i class="fas fa-school"></i></div>`;
+      const campusMarker = L.marker([13.8040, 100.3870], {
+        icon: L.divIcon({ html: campusHtml, className: '', iconSize: [32, 32] })
+      }).addTo(mapInstance);
+      campusMarker.bindPopup('<strong>MUIC Salaya Campus</strong><br/>Mahidol University');
+      
+      // 500m radius around campus
+      L.circle([13.8040, 100.3870], { radius: 500, color: '#1E3A5F', weight: 1, opacity: 0.3, fillOpacity: 0.05 }).addTo(mapInstance);
+
+      // Bus Stops (BMTA 515)
+      const busStops = [
+        { name: 'BMTA 515 Stop 1', lat: 13.7600, lng: 100.5200, color: '#FF9800' },
+        { name: 'BMTA 515 Stop 2', lat: 13.8000, lng: 100.4000, color: '#FF9800' }
+      ];
+
+      busStops.forEach(stop => {
+        const html = `<div style="width: 24px; height: 24px; background: ${stop.color}; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; border: 2px solid white;"><i class="fas fa-bus"></i></div>`;
+        const marker = L.marker([stop.lat, stop.lng], {
+          icon: L.divIcon({ html, className: '', iconSize: [24, 24] })
+        }).addTo(mapInstance);
+        marker.bindPopup(`<strong>${stop.name}</strong>`);
+      });
+
+      // Minivan Hub
+      const minivanHtml = `<div style="width: 24px; height: 24px; background: #FFC107; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; border: 2px solid white;"><i class="fas fa-van-shuttle"></i></div>`;
+      const minivanMarker = L.marker([13.7528, 100.5278], {
+        icon: L.divIcon({ html: minivanHtml, className: '', iconSize: [24, 24] })
+      }).addTo(mapInstance);
+      minivanMarker.bindPopup('<strong>Victory Monument</strong><br/>Minivan Hub');
+
+      // Your Location
+      const youHtml = `<div style="width: 20px; height: 20px; background: #2196F3; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; border: 2px solid white; animation: pulse 2s infinite;"><i class="fas fa-location-dot"></i></div>`;
+      youMarker = L.marker([13.7365, 100.5318], {
+        icon: L.divIcon({ html: youHtml, className: '', iconSize: [20, 20] })
+      }).addTo(mapInstance);
+      youMarker.bindPopup('<strong>You</strong><br/>At BTS Siam');
+
+      // Polylines
+      L.polyline([[13.7175, 100.5084], [13.8040, 100.3870]], { color: 'blue', weight: 2, dashArray: '5,5', opacity: 0.7 }).addTo(mapInstance);
+      
+      L.polyline([[13.7365, 100.5318], [13.7456, 100.5597], [13.7528, 100.5278], [13.7175, 100.5084], [13.6800, 100.5000]], { color: '#4CAF50', weight: 2, opacity: 0.6 }).addTo(mapInstance);
+
+      // Animated shuttles
+      const shuttle1Marker = L.marker([13.7600, 100.5100], {
+        icon: L.divIcon({ 
+          html: '<div style="width: 20px; height: 20px; background: #4CAF50; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; border: 2px solid white;"><i class="fas fa-shuttle-van"></i></div>',
+          className: '',
+          iconSize: [20, 20]
+        })
+      }).addTo(mapInstance);
+      shuttle1Marker.bindPopup('<strong>Shuttle #1</strong><br/>Campus Route');
+
+      const shuttle2Marker = L.marker([13.8000, 100.4500], {
+        icon: L.divIcon({ 
+          html: '<div style="width: 20px; height: 20px; background: #4CAF50; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 10px; border: 2px solid white;"><i class="fas fa-shuttle-van"></i></div>',
+          className: '',
+          iconSize: [20, 20]
+        })
+      }).addTo(mapInstance);
+      shuttle2Marker.bindPopup('<strong>Shuttle #2</strong><br/>Campus Route');
+
+      shuttleMarkers = [shuttle1Marker, shuttle2Marker];
+
+      // Animate shuttles
+      animateShuttles();
+
+      mapInitialized = true;
+    }
+
+    function animateShuttles() {
+      let offset = 0;
+      const route1 = [[13.7600, 100.5100], [13.8040, 100.3870]];
+      const route2 = [[13.8000, 100.4500], [13.7365, 100.5318]];
+      
+      function updateShuttles() {
+        if (!mapInstance) return;
+        
+        offset = (offset + 0.001) % 1;
+        
+        // Shuttle 1
+        const lat1 = route1[0][0] + (route1[1][0] - route1[0][0]) * offset;
+        const lng1 = route1[0][1] + (route1[1][1] - route1[0][1]) * offset;
+        if (shuttleMarkers[0]) shuttleMarkers[0].setLatLng([lat1, lng1]);
+        
+        // Shuttle 2
+        const lat2 = route2[0][0] + (route2[1][0] - route2[0][0]) * offset;
+        const lng2 = route2[0][1] + (route2[1][1] - route2[0][1]) * offset;
+        if (shuttleMarkers[1]) shuttleMarkers[1].setLatLng([lat2, lng2]);
+        
+        requestAnimationFrame(updateShuttles);
+      }
+      updateShuttles();
+    }
+
+    function openDropdown(dropdownId) {
+      const dropdown = document.getElementById(dropdownId);
+      dropdown.classList.toggle('open');
+    }
+
+    function setupDropdownListeners() {
+      document.getElementById('fromButton').addEventListener('click', () => openDropdown('fromDropdown'));
+      document.getElementById('toButton').addEventListener('click', () => openDropdown('toDropdown'));
+
+      document.getElementById('fromDropdown').addEventListener('click', (e) => {
+        const item = e.target.closest('.dropdown-item');
+        if (item) {
+          currentFrom = item.dataset.stop;
+          document.getElementById('fromLabel').textContent = currentFrom;
+          document.getElementById('fromDropdown').classList.remove('open');
+          document.querySelectorAll('#fromDropdown .dropdown-item').forEach(i => i.classList.remove('selected'));
+          item.classList.add('selected');
+          updateRoutes();
+        }
+      });
+
+      document.getElementById('toDropdown').addEventListener('click', (e) => {
+        const item = e.target.closest('.dropdown-item');
+        if (item) {
+          currentTo = item.dataset.stop;
+          document.getElementById('toLabel').textContent = currentTo;
+          document.getElementById('toDropdown').classList.remove('open');
+          document.querySelectorAll('#toDropdown .dropdown-item').forEach(i => i.classList.remove('selected'));
+          item.classList.add('selected');
+          updateRoutes();
+        }
+      });
+
+      // Close dropdowns when clicking outside
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('.dropdown-container')) {
+          document.querySelectorAll('.dropdown-list').forEach(d => d.classList.remove('open'));
+        }
+      });
+    }
+
+    function swapStops() {
+      const temp = currentFrom;
+      currentFrom = currentTo;
+      currentTo = temp;
+      
+      document.getElementById('fromLabel').textContent = currentFrom;
+      document.getElementById('toLabel').textContent = currentTo;
+      
+      updateRoutes();
+    }
+
+    function applyPreset(from, to) {
+      currentFrom = from;
+      currentTo = to;
+      
+      document.getElementById('fromLabel').textContent = currentFrom;
+      document.getElementById('toLabel').textContent = currentTo;
+      
+      document.querySelectorAll('#fromDropdown .dropdown-item').forEach(i => i.classList.remove('selected'));
+      document.querySelectorAll('#fromDropdown .dropdown-item').forEach(i => {
+        if (i.dataset.stop === currentFrom) i.classList.add('selected');
+      });
+      
+      document.querySelectorAll('#toDropdown .dropdown-item').forEach(i => i.classList.remove('selected'));
+      document.querySelectorAll('#toDropdown .dropdown-item').forEach(i => {
+        if (i.dataset.stop === currentTo) i.classList.add('selected');
+      });
+      
+      updateRoutes();
+    }
+
+    function updateRoutes() {
+      const key = `${currentFrom}__${currentTo}`;
+      const routeData = routeDatabase[key];
+      
+      if (!routeData) {
+        document.getElementById('routeCardsContainer').innerHTML = '<div style="padding: 16px; text-align: center; color: var(--text-muted);">No routes found for this journey</div>';
+        return;
+      }
+
+      let html = '';
+      routeData.routes.forEach((route, idx) => {
+        const tagsHtml = route.tags.map(tag => {
+          let badgeClass = 'badge-bts';
+          let icon = 'fa-train-subway';
+          if (tag === 'MRT') {
+            badgeClass = 'badge-mrt';
+            icon = 'fa-train';
+          } else if (tag === 'Bus') {
+            badgeClass = 'badge-bus';
+            icon = 'fa-bus';
+          } else if (tag === 'Shuttle') {
+            badgeClass = 'badge-shuttle';
+            icon = 'fa-shuttle-van';
+          } else if (tag === 'Minivan') {
+            badgeClass = 'badge-minivan';
+            icon = 'fa-van-shuttle';
+          }
+          return `<span class="badge-transport ${badgeClass}"><i class="fas ${icon}"></i> ${tag}</span>`;
+        }).join('');
+
+        const stepsHtml = route.steps.map((step, stepIdx) => {
+          const markerClass = stepIdx === 0 ? 'start' : (stepIdx === route.steps.length - 1 ? 'end' : 'transit');
+          return `
+            <div class="route-step">
+              <div class="step-line"></div>
+              <div class="step-marker ${markerClass}"><i class="fas ${step.icon}"></i></div>
+              <div class="step-content">
+                <div class="step-title">${step.title}</div>
+                <div class="step-detail">${step.detail}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        html += `
+          <div class="route-card">
+            <div class="route-header">
+              <div class="route-letter ${String.fromCharCode(65 + idx).toLowerCase()}">${String.fromCharCode(65 + idx)}</div>
+              <div class="route-title">
+                <div class="route-name">${route.title}</div>
+                <div class="route-meta">${route.transfers} transfer${route.transfers !== 1 ? 's' : ''} · ${route.co2} kg CO2</div>
+              </div>
+              <div class="route-info">
+                <div class="route-cost">฿${route.cost}</div>
+                <div class="route-time">${route.time} min</div>
+              </div>
+            </div>
+            <div class="route-tags">${tagsHtml}</div>
+            <div class="route-details">
+              <div class="route-steps">${stepsHtml}</div>
+            </div>
+            <button class="route-expand-btn" onclick="toggleRoute(this)">
+              <span>View Details</span>
+              <i class="fas fa-chevron-down"></i>
+            </button>
+          </div>
+        `;
+      });
+
+      document.getElementById('routeCardsContainer').innerHTML = html;
+    }
+
+    function toggleRoute(btn) {
+      const card = btn.closest('.route-card');
+      const details = card.querySelector('.route-details');
+      details.classList.toggle('expanded');
+      btn.classList.toggle('expanded');
+      btn.innerHTML = btn.classList.contains('expanded') 
+        ? '<span>Hide Details</span><i class="fas fa-chevron-up"></i>'
+        : '<span>View Details</span><i class="fas fa-chevron-down"></i>';
+    }
+
+    function toggleGrab(e) {
+      e.stopPropagation();
+      const toggle = document.getElementById('grabToggle');
+      const grabCard = document.getElementById('grabCard');
+      const savingsBanner = document.getElementById('savingsBanner');
+      
+      toggle.classList.toggle('active');
+      
+      if (toggle.classList.contains('active')) {
+        grabCard.classList.add('visible');
+        
+        // Get grab price from current route
+        const key = `${currentFrom}__${currentTo}`;
+        const routeData = routeDatabase[key];
+        if (routeData) {
+          document.getElementById('grabPrice').textContent = `฿${routeData.grabPrice}`;
+          const cheapestRoute = routeData.routes.reduce((a, b) => a.cost < b.cost ? a : b);
+          const savings = routeData.grabPrice - cheapestRoute.cost;
+          document.getElementById('savingsAmount').textContent = `฿${savings}`;
+          savingsBanner.classList.add('visible');
+        }
+      } else {
+        grabCard.classList.remove('visible');
+        savingsBanner.classList.remove('visible');
+      }
+    }
+
+    function toggleTx(item) {
+      const expanded = item.querySelector('.transaction-expanded');
+      expanded.classList.toggle('shown');
+    }
+
+    function showTopup() {
+      document.getElementById('topupModal').classList.add('visible');
+    }
+
+    function closeTopup() {
+      document.getElementById('topupModal').classList.remove('visible');
+    }
+
+    function selectTopup(amount, element) {
+      document.querySelectorAll('.topup-option').forEach(opt => opt.classList.remove('selected'));
+      element.classList.add('selected');
+      selectedTopupAmount = amount;
+    }
+
+    function confirmTopup() {
+      walletBalance += selectedTopupAmount;
+      document.getElementById('walletBalance').textContent = `฿${walletBalance.toLocaleString()}`;
+      closeTopup();
+      // Optional: show success feedback
+      setTimeout(() => {
+        // Could add a toast notification here
+      }, 300);
+    }
+
+    function showSubTab(tab, panelId) {
+      document.querySelectorAll('.profile-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.profile-content').forEach(p => p.classList.remove('active'));
+      
+      tab.classList.add('active');
+      document.getElementById(`${panelId}-panel`).classList.add('active');
+    }
+
+    function drawQR() {
+      const canvas = document.getElementById('qrCode');
+      if (!canvas) return;
+      
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      const cellSize = size / 21;
+      
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0, 0, size, size);
+      
+      ctx.fillStyle = '#1E3A5F';
+      // Simple QR-like pattern
+      const pattern = [
+        '1111111010111011101111111',
+        '1000001010101010001000001',
+        '1011101010111010101011101',
+        '1011101010100101001011101',
+        '1011101010111101101011101',
+        '1000001010101010101000001',
+        '1111111010101010101111111',
+        '0000000010111010100000000',
+        '0110110101010101010011010',
+        '1010101010111010101010101',
+        '0101011101010101010110101',
+        '0011100010111010100011100',
+        '0101010101010101010101010',
+        '0000000010101010100000000',
+        '1111111010111010101111111',
+        '1000001010101010001000001',
+        '1011101010111010101011101',
+        '1011101010101010001011101',
+        '1011101010111010101011101',
+        '1000001010100101001000001',
+        '1111111010111010101111111'
+      ];
+      
+      pattern.forEach((row, y) => {
+        row.split('').forEach((cell, x) => {
+          if (cell === '1') {
+            ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
+          }
+        });
+      });
+    }
+
+    // ===== SPLASH SCREEN =====
+    window.addEventListener('load', () => {
+      setTimeout(() => {
+        document.getElementById('splashScreen').classList.add('hidden');
+      }, 2500);
+    });
+
+    // Initialize
+    window.addEventListener('DOMContentLoaded', () => {
+      setupDropdownListeners();
+      drawQR();
+      updateRoutes();
+    });
+
+    // Close modal on click outside
+    document.getElementById('topupModal').addEventListener('click', (e) => {
+      if (e.target.id === 'topupModal') {
+        closeTopup();
+      }
+    });
+  </script>
+</body>
+</html>
